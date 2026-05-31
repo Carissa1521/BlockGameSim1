@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Block Gold Rush</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      background: radial-gradient(circle at top, #28335f, #101320 55%, #07080d);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-wrap {
+      width: min(430px, 100vw);
+      height: min(850px, 100vh);
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 25px 80px rgba(0,0,0,0.55);
+    }
+
+    .hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 14px;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 18px;
+      padding: 10px 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    }
+
+    .label {
+      font-size: 11px;
+      opacity: 0.7;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .value {
+      font-size: 21px;
+      font-weight: 900;
+      margin-top: 2px;
+    }
+
+    .title-card {
+      grid-column: span 2;
+      text-align: center;
+      background: linear-gradient(90deg, rgba(255,215,0,0.18), rgba(255,255,255,0.1), rgba(255,215,0,0.18));
+    }
+
+    .arena {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .star {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.6);
+      animation: twinkle 2s infinite alternate;
+    }
+
+    @keyframes twinkle {
+      from { opacity: 0.2; transform: scale(0.7); }
+      to { opacity: 1; transform: scale(1.2); }
+    }
+
+    .player {
+      position: absolute;
+      width: 54px;
+      height: 54px;
+      border-radius: 17px;
+      bottom: 34px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #54e6ff, #7d5cff 55%, #ff6bd6);
+      box-shadow: 0 0 25px rgba(84,230,255,0.55), inset 0 0 18px rgba(255,255,255,0.35);
+      z-index: 4;
+    }
+
+    .player::after {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.25);
+    }
+
+    .player.shielded {
+      outline: 5px solid rgba(255, 215, 0, 0.95);
+      box-shadow: 0 0 35px rgba(255,215,0,0.9), 0 0 25px rgba(84,230,255,0.55);
+      animation: shieldPulse 0.8s infinite alternate;
+    }
+
+    @keyframes shieldPulse {
+      from { filter: brightness(1); }
+      to { filter: brightness(1.45); }
+    }
+
+    .block {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      top: -60px;
+      background: linear-gradient(135deg, #ff4141, #ff9d2e);
+      box-shadow: 0 10px 25px rgba(255,65,65,0.35);
+    }
+
+    .gold {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      top: -50px;
+      background: radial-gradient(circle at 30% 30%, #fff7a1, #ffd700 45%, #b37400);
+      box-shadow: 0 0 22px rgba(255,215,0,0.75);
+    }
+
+    .controls {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      padding: 16px;
+      z-index: 7;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    button {
+      border: 0;
+      color: white;
+      font-weight: 900;
+      font-size: 28px;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.13);
+      border: 1px solid rgba(255,255,255,0.18);
+      width: 32%;
+      height: 74px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+
+    button:active {
+      transform: scale(0.96);
+      background: rgba(255,255,255,0.25);
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(7,8,13,0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 30px;
+      backdrop-filter: blur(10px);
+    }
+
+    .hidden { display: none; }
+
+    h1 {
+      font-size: 42px;
+      margin: 0 0 10px;
+      line-height: 1;
+    }
+
+    p {
+      opacity: 0.8;
+      font-size: 15px;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .main-btn {
+      width: auto;
+      height: auto;
+      padding: 16px 30px;
+      font-size: 16px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ffd700, #ff7ad9);
+      color: #17120a;
+    }
+
+    .toast {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      padding: 15px 22px;
+      border-radius: 18px;
+      background: rgba(255,215,0,0.92);
+      color: #201600;
+      font-weight: 900;
+      z-index: 30;
+      opacity: 0;
+      transition: 0.25s;
+      text-align: center;
+      box-shadow: 0 15px 40px rgba(0,0,0,0.35);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrap" id="game">
+    <div class="arena" id="arena"></div>
+
+    <div class="hud">
+      <div class="card">
+        <div class="label">Score</div>
+        <div class="value" id="scoreText">0</div>
+      </div>
+      <div class="card">
+        <div class="label">Level</div>
+        <div class="value" id="levelText">1 / 1000</div>
+      </div>
+      <div class="card">
+        <div class="label">Gold</div>
+        <div class="value" id="goldText">0</div>
+      </div>
+      <div class="card">
+        <div class="label">Shield</div>
+        <div class="value" id="shieldText">0</div>
+      </div>
+      <div class="card title-card">
+        <div class="label">Title</div>
+        <div class="value" id="titleText">Rookie Blocker</div>
+      </div>
+    </div>
+
+    <div class="player" id="player"></div>
+
+    <div class="controls">
+      <button id="leftBtn">←</button>
+      <button id="shieldBtn">🛡️</button>
+      <button id="rightBtn">→</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="screen" id="startScreen">
+      <h1>BLOCK<br>GOLD RUSH</h1>
+      <p>Move the glowing block. Red blocks can defeat you. Collect 20 gold to level up. Every level gives 1 Shield item. Use Shield to become immune for 10 seconds. Reach Level 1000 to get 100 Gold and the title <b>The Best 1</b>.</p>
+      <button class="main-btn" onclick="startGame()">START GAME</button>
+    </div>
+
+    <div class="screen hidden" id="gameOverScreen">
+      <h1>GAME OVER</h1>
+      <p id="finalStats"></p>
+      <button class="main-btn" onclick="restartGame()">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script>
+    const game = document.getElementById('game');
+    const arena = document.getElementById('arena');
+    const player = document.getElementById('player');
+    const scoreText = document.getElementById('scoreText');
+    const levelText = document.getElementById('levelText');
+    const goldText = document.getElementById('goldText');
+    const shieldText = document.getElementById('shieldText');
+    const titleText = document.getElementById('titleText');
+    const toast = document.getElementById('toast');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const finalStats = document.getElementById('finalStats');
+
+    let score = 0;
+    let level = 1;
+    let gold = Number(localStorage.getItem('blockGold')) || 0;
+    let shields = Number(localStorage.getItem('blockShields')) || 0;
+    let shieldActive = false;
+    let shieldEndTime = 0;
+    let title = localStorage.getItem('blockTitle') || 'Rookie Blocker';
+    let playerX = 188;
+    let moveLeft = false;
+    let moveRight = false;
+    let running = false;
+    let objects = [];
+    let lastBlockSpawn = 0;
+    let lastGoldSpawn = 0;
+    let animationId;
+
+    function updateHUD() {
+      scoreText.textContent = score;
+      levelText.textContent = level + ' / 1000';
+      goldText.textContent = gold;
+      shieldText.textContent = shieldActive ? Math.ceil((shieldEndTime - Date.now()) / 1000) + 's' : shields;
+      titleText.textContent = title;
+    }
+
+    updateHUD();
+
+    function makeStars() {
+      for (let i = 0; i < 45; i++) {
+        const s = document.createElement('div');
+        s.className = 'star';
+        s.style.left = Math.random() * 100 + '%';
+        s.style.top = Math.random() * 100 + '%';
+        s.style.animationDelay = Math.random() * 2 + 's';
+        arena.appendChild(s);
+      }
+    }
+
+    makeStars();
+
+    function showToast(text) {
+      toast.innerHTML = text;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1600);
+    }
+
+    function startGame() {
+      startScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+      running = true;
+      loop(performance.now());
+    }
+
+    function restartGame() {
+      score = 0;
+      level = 1;
+      playerX = game.clientWidth / 2 - 27;
+      objects.forEach(o => o.el.remove());
+      objects = [];
+      updateHUD();
+      startGame();
+    }
+
+    function spawn(type) {
+      const el = document.createElement('div');
+      el.className = type;
+      const size = type === 'block' ? 48 : 34;
+      el.style.left = Math.random() * (game.clientWidth - size) + 'px';
+      arena.appendChild(el);
+      objects.push({
+        el,
+        type,
+        x: parseFloat(el.style.left),
+        y: -60,
+        size,
+        speed: type === 'block' ? 2.8 + level * 0.011 : 2.2 + level * 0.006
+      });
+    }
+
+    function isColliding(a, b) {
+      return !(
+        a.x + a.size < b.x ||
+        a.x > b.x + b.size ||
+        a.y + a.size < b.y ||
+        a.y > b.y + b.size
+      );
+    }
+
+    function levelUp() {
+      while (gold >= 20 && level < 1000) {
+        gold -= 20;
+        level += 1;
+        shields += 1;
+        localStorage.setItem('blockGold', gold);
+        localStorage.setItem('blockShields', shields);
+        showToast('LEVEL ' + level + '!<br>+1 SHIELD');
+      }
+
+      if (level >= 1000) {
+        gold += 100;
+        title = 'The Best 1';
+        localStorage.setItem('blockGold', gold);
+        localStorage.setItem('blockTitle', title);
+        showToast('🏆 LEVEL 1000!<br>+100 GOLD<br>THE BEST 1');
+        score = 0;
+        level = 1;
+        objects.forEach(o => o.el.remove());
+        objects = [];
+      }
+    }
+
+    function activateShield() {
+      if (shieldActive || shields <= 0) return;
+      shields -= 1;
+      shieldActive = true;
+      shieldEndTime = Date.now() + 10000;
+      player.classList.add('shielded');
+      localStorage.setItem('blockShields', shields);
+      showToast('SHIELD ON<br>10 SECONDS IMMUNE');
+    }
+
+    function gameOver() {
+      running = false;
+      cancelAnimationFrame(animationId);
+      finalStats.innerHTML = 'Score: <b>' + score + '</b><br>Level: <b>' + level + '</b><br>Gold: <b>' + gold + '</b><br>Title: <b>' + title + '</b>';
+      gameOverScreen.classList.remove('hidden');
+    }
+
+    function loop(now) {
+      if (!running) return;
+
+      const playerSpeed = 6.8;
+      if (moveLeft) playerX -= playerSpeed;
+      if (moveRight) playerX += playerSpeed;
+      playerX = Math.max(8, Math.min(game.clientWidth - 62, playerX));
+      player.style.left = playerX + 'px';
+      player.style.transform = 'none';
+
+      const blockInterval = Math.max(230, 820 - level * 0.55);
+      const goldInterval = Math.max(1500, 3800 - level * 1.2);
+
+      if (now - lastBlockSpawn > blockInterval) {
+        spawn('block');
+        lastBlockSpawn = now;
+      }
+
+      if (now - lastGoldSpawn > goldInterval) {
+        spawn('gold');
+        lastGoldSpawn = now;
+      }
+
+      const playerBox = {
+        x: playerX,
+        y: game.clientHeight - 88,
+        size: 54
+      };
+
+      for (let i = objects.length - 1; i >= 0; i--) {
+        const o = objects[i];
+        o.y += o.speed;
+        o.el.style.top = o.y + 'px';
+
+        if (isColliding(playerBox, o)) {
+          if (o.type === 'block') {
+            if (shieldActive) {
+              score += 10;
+              o.el.remove();
+              objects.splice(i, 1);
+              showToast('BLOCK DESTROYED');
+              continue;
+            } else {
+              gameOver();
+              return;
+            }
+          } else {
+            gold += 1;
+            score += 25;
+            localStorage.setItem('blockGold', gold);
+            levelUp();
+            o.el.remove();
+            objects.splice(i, 1);
+            showToast('+1 GOLD');
+          }
+        } else if (o.y > game.clientHeight + 70) {
+          if (o.type === 'block') {
+            score += 5;
+          }
+          o.el.remove();
+          objects.splice(i, 1);
+        }
+      }
+
+      if (shieldActive && Date.now() >= shieldEndTime) {
+        shieldActive = false;
+        player.classList.remove('shielded');
+        showToast('SHIELD OFF');
+      }
+
+      updateHUD();
+      animationId = requestAnimationFrame(loop);
+    }
+
+    document.getElementById('leftBtn').addEventListener('touchstart', () => moveLeft = true);
+    document.getElementById('leftBtn').addEventListener('touchend', () => moveLeft = false);
+    document.getElementById('rightBtn').addEventListener('touchstart', () => moveRight = true);
+    document.getElementById('rightBtn').addEventListener('touchend', () => moveRight = false);
+
+    document.getElementById('leftBtn').addEventListener('mousedown', () => moveLeft = true);
+    document.getElementById('leftBtn').addEventListener('mouseup', () => moveLeft = false);
+    document.getElementById('rightBtn').addEventListener('mousedown', () => moveRight = true);
+    document.getElementById('rightBtn').addEventListener('mouseup', () => moveRight = false);
+    document.getElementById('shieldBtn').addEventListener('click', activateShield);
+    document.getElementById('shieldBtn').addEventListener('touchstart', activateShield);
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') moveLeft = true;
+      if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') moveRight = true;
+    });
+
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') moveLeft = false;
+      if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') moveRight = false;
+    });
+  </script>
+</body>
+</html>
